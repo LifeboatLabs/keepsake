@@ -1,0 +1,57 @@
+KEEPSAKE 0.1.1  |  WINDOWS x64 BETA
+Independent open-source tool for Snapchat Memories. No Snap login in Keepsake.
+
+1. Right-click the Windows ZIP > Extract All. Use a short local folder.
+   Open the extracted Keepsake folder and double-click Start Keepsake.cmd.
+   Keep the terminal open. Your browser displays a private local address.
+   No separate Python, AI account, admin rights or cloud service needed.
+
+2. Try sample library first. Search for "dog on the beach", "red car" and
+   "sunset with palm trees". Go to Report > Recheck files. The sample
+   has six pictures, including one exact duplicate. It uses made-up dates.
+
+3. Request your files from Snapchat. Sign in at accounts.snapchat.com,
+   open My Data, enable Export your Memories, choose Request Only Memories
+   and include JSON if offered. Choose your date range and submit.
+   Start with a short date range to test. Download every ZIP for that request.
+   The app never asks for login details. Never send anyone the export.
+
+4. Click Import my files or the Keepsake logo. Select all ZIP parts together
+   or choose a dedicated folder of extracted Memories. Don't mix an archive
+   with extracted copies or unrelated files. A list of download links alone
+   is insufficient. See README.md if the download has no photos or videos.
+
+5. Check the counts. Choose a destination with at least twice the media size
+   free, plus room for previews and any video conversions. A short path
+   outside OneDrive or other synchronised folders is best for local privacy.
+   Click Create library. A new timestamped folder will be created.
+
+6. Start Enable visual search to build your local index. You can stop and
+   resume indexing. Open Report, inspect Review, and choose Recheck files.
+   Compare familiar dates, captions, items from each year and a few videos
+   with Snapchat. Keep the original ZIPs and another independent backup.
+   Matching and hashes cannot prove Snapchat sent every file.
+
+7. Choose Quit when finished. Next time use Open saved library and select
+   the timestamped folder containing keepsake.json. Keep that folder intact.
+
+OPTIONAL VIDEO RENDERING
+Without FFmpeg, video overlays are saved separately and displayed over
+supported video in Keepsake. To burn overlays into new video copies, quit
+Keepsake and run Optional Video Support.cmd from the extracted folder.
+This one-time step fetches a hash-checked Windows package from PyPI.
+Restart Keepsake and enable rendering before importing. Allow extra space.
+FFmpeg can also create a thumbnail for search from the first video frame.
+
+TROUBLESHOOTING
+- This beta is unsigned. Review the source or run the checks if you prefer.
+  Do not disable Windows security warnings. This tool needs no admin rights.
+- If the browser does not open, use the full local address in the terminal.
+- If AI is unavailable, install the official Microsoft Visual C++ x64 runtime
+  from https://aka.ms/vs/17/release/vc_redist.x64.exe and restart.
+- Run Tests.cmd uses synthetic files and sample photos. Without FFmpeg the
+  video-rendering test should be skipped. The portable version includes AI.
+- If an import stops, keep the partial library and restart using the source
+  ZIPs. A new import always writes a fresh folder. Allow sufficient space.
+- For support, use Report > Privacy-safe bug report. Never post the CSV,
+  your ZIPs, the JSON, the local browser address or personal files.

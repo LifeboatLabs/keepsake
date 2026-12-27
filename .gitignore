@@ -1,0 +1,18 @@
+__pycache__/
+*.pyc
+*.zip
+*.onnx
+models/tokenizer.json
+.venv/
+.cache/
+runtime/
+tools/
+dist/
+build/
+Keepsake */
+memories*/
+*.csv
+*.mp4
+*.mov
+*.jsonl
+*.bin
