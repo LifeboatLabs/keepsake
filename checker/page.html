@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; base-uri 'none'; form-action 'none'; connect-src 'none'">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Keepsake · Check a Snapchat export</title>
+<style>
+@@STYLE@@
+#home{display:grid;grid-template-columns:1fr 1fr;align-items:center;gap:6%;margin:8vh 0 7vh}
+h1{font-size:clamp(50px,5.5vw,83px);margin:20px 0;letter-spacing:-.055em}
+h1 em{color:var(--orange)}
+#logo{display:flex;align-items:center;gap:9px;font:bold 28px var(--serif);letter-spacing:-1px}
+#logo svg{width:43px}
+#drop{background:#fff;border:1.6px dashed #b1c4b8;padding:24px;border-radius:16px;margin-top:27px}
+body.drag #drop,body.drag #result{outline:4px solid #f69960}
+#example{margin:0;border:11px solid white;box-shadow:0 16px 40px #293e321c,0 1px 5px #243a2f16;border-radius:8px;transform:rotate(2.5deg)}
+#example img{width:100%;display:block;max-height:49vh;aspect-ratio:1.15;object-fit:cover}
+#example figcaption{padding:16px 10px 8px;display:flex;align-items:center;justify-content:space-between;font:italic 21px var(--serif)}.frame{position:relative;overflow:hidden}
+#caption{position:absolute;left:0;top:64%;width:100%;text-align:center;background:#10161796;color:#fff;font:500 clamp(16px,1.7vw,24px) "Segoe UI",Arial,sans-serif;padding:9px}
+#toggle{font:600 14px "Segoe UI",Arial,sans-serif}#preview{max-width:100%;max-height:58vh;border-radius:11px;display:block;margin:15px auto;background:#eee}
+#result{width:min(780px,100%);margin:36px auto 52px}
+#result h2{font-size:clamp(32px,4.3vw,55px);margin:15px 0}
+#privacy{padding:20px 0 28px;border-top:1px solid var(--line)}
+#privacy summary{font-size:15px}#privacy p{max-width:780px;margin:10px 0}
+#status:empty{display:none}
+footer{padding:18px 0;flex-wrap:wrap}
+[hidden]{display:none!important}
+@media(max-width:800px){#home{grid-template-columns:1fr;margin:38px auto 46px;gap:42px;max-width:540px}#example{transform:none}#drop{padding:16px}#example img{max-height:300px}.bar{height:70px}#logo{font-size:23px}#logo svg{width:34px}}
+</style>
+</head>
+<body>
+<header><div class="shell bar"><div id="logo">@@LOGO@@ Keepsake</div><div class="spacer"></div><span class="local"><i></i> On this computer</span><button id="help" class="quiet">Export help</button></div></header>
+<main class="shell">
+<input type="file" accept=".zip" multiple hidden id="files">
+<section id="home">
+ <div><div class="kicker">Snapchat Memories</div>
+ <h1>Did every month<br> make it <em>home?</em></h1>
+ <p class="lead">Check your ZIPs for missing parts, compare each month with Snapchat’s list and see a caption back on its photo.</p>
+ <div id="drop"><div class="row wrap"><button id="pick" class="btn primary large">Choose ZIP files</button><button id="demo" class="btn large">Try a sample</button></div>
+ <p class="small" style="margin-top:14px">Or drop all the ZIPs from one export here. No uploads or sign-in.</p></div>
+ </div>
+ <figure id="example"><div class="frame"><img src="data:image/jpeg;base64,@@PHOTO@@" alt="Sunset seen through palm trees"><span id="caption">One last sunset</span></div><figcaption>Summer ’25<button class="btn" id="toggle">See original</button></figcaption></figure>
+</section>
+<p id="status" class="notice" role="status"></p>
+<section id="result" hidden></section>
+<details id="privacy"><summary>How to get your ZIPs and what this checks</summary>
+<p>Go to accounts.snapchat.com and choose My Data. Turn on Export your Memories, select Request Only Memories and include JSON if available. Request the full date range. Download every ZIP from that request. Do not unpack them for this check.</p>
+<p>This page reads file listings, the Memories history when present and individual photos you choose to preview. It never sends requests. It cannot see what Snapchat omitted, check every byte, recover deleted items or make a backup. Dates here are monthly counts, not confirmed matches. For a full local library, video processing, date restoration and file verification, use Keepsake Desktop.</p>
+</details>
+</main>
+<footer class="shell"><span>Keepsake Check · 0.2.0 beta</span><span>Independent open-source project · Unaffiliated with Snap Inc.</span></footer>
+<script>
+@@SCRIPT@@
+</script></body></html>

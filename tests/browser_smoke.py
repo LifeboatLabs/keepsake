@@ -24,7 +24,7 @@ def check(value, message):
 
 
 def fixture(app, base):
-    a, b = base/"My Data 1.zip", base/"My Data 2.zip"
+    a, b = base/"mydata~12345.zip", base/"mydata~12345-3.zip"
     overlay = Image.new("RGBA", (48, 32))
     overlay.paste((0, 166, 255, 200), (1, 1, 14, 4))
     buf = io.BytesIO()
@@ -95,6 +95,9 @@ def exercise(browser, python, app, base):
     before = hashes()
     with session(browser,python,app,"--input",*parts,"--destination",base) as page:
         expect(page.locator("main")).to_contain_text("4 of 5 history entries matched")
+        expect(page.locator("main")).to_contain_text("ZIP part 2 may be missing.")
+        expect(page.locator(".year-grid button")).to_have_count(1)
+        expect(page.locator(".readout")).to_contain_text("5 listed, 4 media")
         click(page,"create")
         expect(page.locator(".tile")).to_have_count(4)
         root, = base.glob("Keepsake */")
@@ -119,7 +122,10 @@ def exercise(browser, python, app, base):
         check(file.suggested_filename=="report.csv","Wrong download")
         csv_text = file.path().read_text(encoding="utf-8-sig")
         check("private_fake_token" not in csv_text,"Private URL in report")
-        check(len(list(csv.DictReader(io.StringIO(csv_text))))==5,"Missing report entries")
+        report = list(csv.DictReader(io.StringIO(csv_text)))
+        check(len([r for r in report if r["ID"]])==4,"Wrong number of media rows")
+        check(sum("History record" in r["Review"] for r in report)==1,"Incorrect history warnings")
+        check(any("ZIP part 2 may be missing." in r["Review"] for r in report),"Missing ZIP warning")
         click(page,"verify")
         expect(page.locator("main")).to_contain_text("8 files rechecked · 0 changed or missing.")
         click(page,"index")
@@ -136,6 +142,9 @@ def exercise(browser, python, app, base):
         click(page,"report")
         click(page,"verify")
         expect(page.locator("main")).to_contain_text("8 files rechecked · 1 changed or missing.")
+        page.locator('[data-group="Overlays"]').click()
+        expect(page.locator(".tile")).to_have_count(1)
+        expect(page.locator(".tile img")).to_have_attribute("alt",dog["name"])
         page.locator('[data-group="Duplicates"]').click()
         expect(page.locator(".tile")).to_have_count(1)
         expect(page.locator(".tile img")).to_have_attribute("alt","2024-01-04_repeat-main.jpg")

@@ -22,6 +22,7 @@ const paths={
 const icon=(name,size=18)=>`<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${paths[name]}"/></svg>`;
 const esc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const button=(action,label,path='',style='btn',extra='')=>`<button class="${style}" data-do="${action}" ${extra}>${path?icon(path):''}${label}</button>`;
+const counted=(n,unit,plural=unit+'s')=>n.toLocaleString()+' '+(n===1?unit:plural);
 const stat=(number,label)=>`<div class="stat"><b>${esc(typeof number==='number'?number.toLocaleString():number)}</b>${label}</div>`;
 const bytes=n=>{let i=0;while(n>=1024&&i<4){n/=1024;i++}return n.toFixed(i?1:0)+' '+['B','KB','MB','GB','TB'][i]};
 const fullDate=d=>d?new Date(d.slice(0,10)+'T00:00:00Z').toLocaleDateString('en-GB',{timeZone:'UTC',day:'numeric',month:'long',year:'numeric'}):'Undated';
@@ -76,7 +77,9 @@ function plan(){
   <h2>Check your export</h2><p class="path">${state.parts} source${state.parts===1?'':'s'} · ${state.names.map(esc).join(', ')}${state.parts>5?'…':''}</p>
   <div class="panel"><div class="stats" style="margin-top:0">${stat(s.count-s.videos,'Photos')}${stat(s.videos,'Videos')}${stat(s.pairs,'Paired overlays')}${stat(bytes(s.size),'Source media')}</div>
   <p>${s.history?`<strong>${s.matched.toLocaleString()} of ${s.history.toLocaleString()}</strong> history entries matched. Time and day matches are estimates.`:'No usable history entries found. File dates may still be available.'}</p>
-  ${s.unmatched||s.orphans?`<p class="notice">${s.unmatched} unpaired history entries · ${s.orphans} unpaired overlays. Check you selected all parts. Unmatched does not necessarily mean lost.</p>`:''}
+  ${s.unmatched||s.orphans?`<p class="notice">${counted(s.unmatched,'unpaired history entry','unpaired history entries')} · ${counted(s.orphans,'unpaired overlay')}. Check you selected all parts. Unmatched does not necessarily mean lost.</p>`:''}
+  ${reviewPanel(s.audit,s.history,true)}
+  ${state.canAdd?button('add','Add ZIP parts','upload','btn'):''}
   ${s.problems.map(m=>`<p class="small">${esc(m)}</p>`).join('')}</div>
   <div class="panel"><div class="title"><h3>Save a new library</h3>${button('destination',state.dest?'Change folder':'Choose destination','folder')}</div>
   ${state.dest?`<p class="path">${esc(state.dest)}</p>`:''}
@@ -95,20 +98,21 @@ function busy(){
 }
 function gallery(){
  const s=state.summary;
- const warning=s.review||s.unmatched||!s.complete||state.check?.failed?.length;
+ const warning=s.audit?.warnings?.length||s.review||s.unmatched||!s.complete||state.check?.failed?.length;
  main.innerHTML=`<section class="section">
   <div class="title"><div><div class="kicker">${state.demo?'Sample library':'Saved on this computer'}</div>
   <h2>${state.demo?'A summer away':'Your memories'}</h2>
-  <p>${s.copied.toLocaleString()} of ${s.expected.toLocaleString()} originals copied · ${s.videos} videos · ${s.paired} overlays · ${bytes(s.bytes)}</p></div>
+  <p>${s.copied.toLocaleString()} of ${s.expected.toLocaleString()} originals copied · ${counted(s.videos,'video')} · ${counted(s.paired,'overlay')} · ${bytes(s.bytes)}</p></div>
   <div class="cluster">${button('report','Report'+(warning?' •':''),'report')}${state.demo?'':button('reveal','Show folder','folder')}${button('reset',state.demo?'Import my files':'New import','upload','btn primary')}</div></div>
+  ${s.audit?.warnings?.length?'<div class="notice row wrap"><span>Check the export dates and ZIP parts before relying on this library.</span>'+button('audit','Check dates','date','quiet')+'</div>':''}
   ${!s.complete?'<p class="notice">Import incomplete. Keep every original ZIP file. Open the report for details.</p>':''}
-  ${state.check?`<p class="${state.check.failed.length||state.check.cancelled?'notice':'note'}">${state.check.cancelled?'Check stopped. ':''}${state.check.checked} files rechecked · ${state.check.failed.length} changed or missing. See Report for details.</p>`:''}
-  ${s.thumbs>state.indexed?`<div class="note row">${icon('sparkle')} <span>${state.indexed.toLocaleString()} of ${s.thumbs.toLocaleString()} previews indexed for visual search.</span><div class="spacer"></div>${state.models?button('index',state.indexed?'Resume indexing':'Enable visual search','arrow','quiet'):'Install the optional model pack to search by description.'}</div>`:''}
+  ${state.check?`<p class="${state.check.failed.length||state.check.cancelled?'notice':'note'}">${state.check.cancelled?'Check stopped. ':''}${counted(state.check.checked,'file')} rechecked · ${state.check.failed.length} changed or missing. See Report for details.</p>`:''}
+  ${s.thumbs>state.indexed?`<div class="note row wrap">${icon('sparkle')} <span>${state.indexed.toLocaleString()} of ${s.thumbs.toLocaleString()} previews indexed for visual search.</span><div class="spacer"></div>${state.models?button('index',state.indexed?'Resume indexing':'Enable visual search','arrow','quiet'):'Install the optional model pack to search by description.'}</div>`:''}
   <div class="row"><div class="searchbox">${icon('search',21)}<input type="search" id="q" maxlength="160" aria-label="Search library" autocomplete="off">
   ${state.indexed?button('mode','Visual','sparkle','','id="mode"'):''}</div>
   <select id="year" aria-label="Filter year"><option value="">All years</option>${s.years.map(y=>`<option>${esc(y)}</option>`).join('')}</select>
   <select id="order" aria-label="Sort"><option value="new">Newest first</option><option value="old">Oldest first</option></select></div>
-  <div class="tabbar">${[['All','All'],['Photo','Photos'],['Video','Videos'],['Duplicates','Duplicates · '+s.duplicates],['Review','Review']].map(([g,t])=>button('group',t,'','tab',`data-group="${g}"`)).join('')}<div class="spacer"></div><span class="small" id="count"></span></div>
+  <div class="tabbar">${[['All','All'],['Photo','Photos'],['Video','Videos'],['Overlays','Captions & stickers'],['Duplicates','Duplicates · '+s.duplicates],['Review','Review']].map(([g,t])=>button('group',t,'','tab',`data-group="${g}"`)).join('')}<div class="spacer"></div><span class="small" id="count"></span></div>
   <div id="results"></div></section>`;
  $('#q').value=filters.q;$('#year').value=filters.year;$('#order').value=filters.order;
  $('#q').oninput=()=>{filters.q=$('#q').value;filters.offset=0;clearTimeout(pollTimer);pollTimer=setTimeout(query,300)};
@@ -125,7 +129,7 @@ async function query(){
  try{
   let data=await post('query',filters);
   if(n!==req||!$('#results'))return;
-  $('#results').removeAttribute('inert');result=data;$('#order').disabled=data.visual;$('#count').textContent=data.visual?'Closest matches · '+data.count:data.count.toLocaleString()+' items';
+  $('#results').removeAttribute('inert');result=data;$('#order').disabled=data.visual;$('#count').textContent=data.visual?'Closest matches · '+data.count:counted(data.count,'item');
   let group='',html=data.visual?'<p class="small">Ranked by visual similarity. Some results may be unrelated.</p>':'';
   html+='<div class="gallery">';
   data.items.forEach((it,i)=>{
@@ -149,19 +153,20 @@ function report(){
  <p class="small">${Object.entries(s.matches).map(([k,v])=>esc(k)+' '+v).join(' · ')}</p>
  <p>Only media ID matches use a direct identifier. ZIP time and unique-day matches are estimates. Dates are UTC.</p>
  <p>Identical originals are kept. Their overlays can differ. File checks confirm copied bytes, not completeness of Snapchat’s export or playability.</p>
+ ${s.audit?button('audit','Review dates by month','date','btn'):''}
  ${s.problems.map(p=>`<p class="notice">${esc(p)}</p>`).join('')}
  ${state.check?.failed.length?`<p class="notice">Changed or missing · ${state.check.failed.slice(0,30).map(([id,key])=>'#'+id+' '+esc(key)).join(', ')}</p>`:''}
  <p class="small">${state.demo?'Example dates and records. The sample library is temporary.':esc(state.folder)}</p>
  <details><summary>Privacy-safe bug report</summary><p class="small">Only counts and feature status. Review before sharing. Keep your CSV private.</p><textarea readonly id="diagnostic" rows="5" style="width:100%;resize:none;font:13px monospace"></textarea></details><div class="actions">${link('report','CSV report')}${button('verify','Recheck files','shield','btn primary')}</div>`)
  const d=$('#diagnostic');
- if(d){d.value='Keepsake 0.1.1 | '+(state.demo?'sample':'local')+' | media '+s.expected+' | video '+s.videos+' | copied '+s.copied+' | matched '+s.matched+'/'+s.history+' | paired overlays '+s.paired+' | duplicates '+s.duplicates+' | review '+s.review+' | indexed '+state.indexed+' | FFmpeg '+state.ffmpeg+' | complete '+s.complete;d.onclick=()=>d.select()}
+ if(d){d.value='Keepsake 0.2.0 | '+(state.demo?'sample':'local')+' | media '+s.expected+' | video '+s.videos+' | copied '+s.copied+' | matched '+s.matched+'/'+s.history+' | paired overlays '+s.paired+' | duplicates '+s.duplicates+' | review '+s.review+' | indexed '+state.indexed+' | FFmpeg '+state.ffmpeg+' | complete '+s.complete;d.onclick=()=>d.select()}
 }
 function view(i,original=false){
  const item=result.items[i];if(!item)return;selected=i;
  const url='media/'+item.id+'/',kind=original||!item.ready?'original':'ready';
- const overlay=item.layer&&!item.baked&&!original&&item.kind==='Video';
+ const overlay=!item.baked&&!original&&item.kind==='Video'&&item.layer&&!item.notes.includes("Cannot preview this video overlay");
  modal(`<div class="split"><div class="preview">${i?button('prev',icon('left'),'','arrow prev','aria-label="Previous"'):''}
- ${item.original?(item.kind==='Video'?`<div class="clip"><video src="${url+kind}" controls playsinline></video>${overlay?`<img class="over" alt="" src="${url}layer">`:''}</div>`:`<img alt="Preview unavailable in this browser" src="${url+kind}">`):'<span class="badge">Copy failed</span>'}
+ ${item.original?(item.kind==='Video'?`<div class="clip"><video src="${url+kind}" controls playsinline></video>${overlay?`<img class="over" alt="" src="${url}${item.previewLayer?'previewLayer':'layer'}">`:''}</div>`:`<img alt="Preview unavailable in this browser" src="${url+kind}">`):'<span class="badge">Copy failed</span>'}
  ${i+1<result.items.length?button('next',icon('right'),'','arrow next','aria-label="Next"'):''}</div>
  <div class="info"><div class="kicker">${esc(item.kind)} · #${item.id}</div><h2>${esc(fullDate(item.date))}</h2>
  <p>${esc(item.date.slice(11))} ${item.date.length>10?'UTC · ':''}${esc(item.how)}</p>
@@ -192,6 +197,7 @@ document.addEventListener('click',async e=>{
  if(a==='close')return dialog.close();
  if(a==='guide')return guide();
  if(a==='report')return report();
+ if(a==='audit')return modal('<h2>Export dates</h2>'+reviewPanel(state.summary.audit,state.summary.history,true)+button('report','Back to report','left','btn'));
  if(a==='group'){filters.group=b.dataset.group;filters.offset=0;return query()}
  if(a==='mode'){filters.visual=!filters.visual;filters.offset=0;return query()}
  if(a==='view')return view(+b.dataset.i);

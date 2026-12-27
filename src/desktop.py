@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import argparse
+import io
 import datetime as dt
 import json
 import mimetypes
@@ -81,6 +82,7 @@ print(json.dumps(filedialog.askopenfilenames(title=sys.argv[1],filetypes=[('ZIP'
 
 def demo_zip(folder):
     path = folder/"Sample.zip"
+    from PIL import ImageDraw, ImageFont
     records = []
     with zipfile.ZipFile(path, "w") as z:
         for n, (name, day) in enumerate([("palms","2025-08-24"), ("red","2025-08-22"), ("beach","2025-08-19"),
@@ -91,6 +93,17 @@ def demo_zip(folder):
                 with media.Image.open(ROOT/"sample"/f"{name}.jpg") as source:
                     media.make_preview(media.ImageOps.exif_transpose(source), thumb)
             z.write(thumb, f"memories/{day}_{key}-main.jpg")
+            if n == 0:
+                with media.Image.open(thumb) as base:
+                    overlay = media.Image.new("RGBA",base.size)
+                w,h = overlay.size
+                band = ImageDraw.Draw(overlay)
+                band.rectangle((0,int(h*.66),w,int(h*.80)),fill=(0,0,0,148))
+                band.text((w//2,int(h*.73)), "One last sunset", anchor="mm",fill="white",
+                          font=ImageFont.load_default(size=max(14,int(h*.062))))
+                data = io.BytesIO()
+                overlay.save(data,"PNG")
+                z.writestr(f"memories/{day}_{key}-overlay.png",data.getvalue())
             records.append({"Date": f"{day} 14:3{n}:17 UTC", "Media Type": "PHOTO", "Media ID": key})
         z.writestr("json/memories_history.json", json.dumps({"Saved Media": records}))
     return path
@@ -108,6 +121,7 @@ class Desktop:
         self.dest = None
         self.demo = False
         self.vectors = {}
+        self.sources = []
         self.names = []
         self.gen = 0
 
@@ -147,13 +161,15 @@ class Desktop:
             return dict(stage=self.stage, busy=self.busy, progress=self.progress, error=self.error, gen=self.gen,
                         models=search.installed(), ffmpeg=media.FFMPEG.is_file(), indexed=len(self.vectors),
                         demo=self.demo, dest=str(self.dest or ""), folder=str(self.root or ""),
-                        names=self.names[:5], parts=len(self.names), summary=self.summary, check=self.check)
+                        canAdd=bool(self.sources) and all(p.suffix.lower()==".zip" for p in self.sources), names=self.names[:5], parts=len(self.names), summary=self.summary, check=self.check)
 
     def scan(self, paths):
         self.update("Reading export", detail="Checking file names and history…")
+        paths = list(dict.fromkeys(paths))
         self.plan = archive.scan(paths, self.stop.is_set)
+        self.sources = paths
         self.names = [p.name for p in paths]
-        self.summary = {key:self.plan[key] for key in ("history","count","videos","pairs","size","matched")}
+        self.summary = {key:self.plan[key] for key in ("history","count","videos","pairs","size","matched","audit")}
         self.summary.update(orphans=len(self.plan["orphans"]), problems=self.plan["problems"][:10],
                             unmatched=len(self.plan["unresolved"]))
         self.stage = "plan"
@@ -171,6 +187,7 @@ class Desktop:
         self.root, self.catalog, self.vectors, self.demo = root, data, vectors, sample
         self.stage = "gallery"
         self.check = self.plan = None
+        self.sources = []
         self.gen += 1
 
     def create(self, burn=False):
@@ -207,6 +224,12 @@ class Desktop:
             self.stage, self.error, self.gen = "home", "", self.gen+1
             self.check = self.plan = self.catalog = self.root = self.summary = None
             self.demo, self.vectors, self.names = False, {}, []
+            self.dest, self.sources = None, []
+        elif action == "add" and self.stage == "plan" and self.sources:
+            self.update("Choose files", detail="Select the other ZIP parts of this export.")
+            more = dialog("source")
+            if more:
+                self.scan(self.sources + more)
         elif action == "demo":
             self.demo_run()
         elif action in ("source", "folder", "destination", "open"):
@@ -249,6 +272,7 @@ class Desktop:
                 return False
             return (group in ("", "All", None) or it["kind"] == group or
                     (group == "Duplicates" and it.get("duplicate")) or
+                    (group == "Overlays" and it.get("layer")) or
                     (group == "Review" and (it["notes"] or it["id"] in failed)))
         results = [it for it in items if fits(it)]
         visual = bool(self.vectors and text and data.get("visual"))
@@ -330,7 +354,7 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send({},code=403)
             if name == "status":
                 return self.send(app.state())
-            if name in ("","app.js","style.css","mark.svg"):
+            if name in ("","app.js","review.js","style.css","mark.svg"):
                 p = UI/(name or "index.html")
                 return self.send(p.read_bytes(), {".js":"text/javascript",".css":"text/css",
                         ".html":"text/html; charset=utf-8",".svg":"image/svg+xml"}[p.suffix])
@@ -340,7 +364,7 @@ class Handler(BaseHTTPRequestHandler):
                 path = app.root/"report.csv"
                 if path.resolve() == path:
                     return self.file(path, True)
-            m = re.fullmatch(r"media/([1-9][0-9]*)/(thumb|ready|original|layer)",name)
+            m = re.fullmatch(r"media/([1-9][0-9]*)/(thumb|ready|original|layer|previewLayer)",name)
             if m and app.catalog:
                 item = app.catalog["items"][int(m[1])-1]
                 path = library.safe_path(app.root, item[m[2]])

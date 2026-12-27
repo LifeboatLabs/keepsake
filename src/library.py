@@ -58,6 +58,8 @@ def report_rows(catalog):
                it.get("ready",""), it.get("readyHash",""), it.get("layer",""), it.get("layerHash",""))
     for date, kind in catalog["unresolved"]:
         yield ("", "", kind, date, "", "", "", "History record without a confident match")
+    for notice in (catalog.get("audit") or {}).get("warnings", []):
+        yield ("", "", "", "", "", "", "", notice)
     for notice in catalog["problems"]:
         yield ("", "", "", "", "", "", "", notice)
 
@@ -84,6 +86,17 @@ def load(root):
             raise ValueError
         if catalog["format"] != 1 or not isinstance(catalog["items"], list):
             raise ValueError
+        audit = catalog.get("audit")
+        if audit is not None:
+            if not isinstance(audit, dict) or not isinstance(audit.get("months"),list):
+                raise ValueError
+            if not isinstance(audit.get("warnings"),list) or any(not isinstance(m,str) for m in audit["warnings"]):
+                raise ValueError
+            for month in audit["months"]:
+                if not isinstance(month,dict) or not re.fullmatch(r"(?:\d{4}-\d\d|Undated)",month["month"]):
+                    raise ValueError
+                if not all(type(month[n])==int and month[n]>=0 for n in ("listed","media","unmatched","paired")):
+                    raise ValueError
         for i, item in enumerate(catalog["items"], 1):
             if not all(isinstance(item[k], str) for k in ("name", "date", "how")) or not isinstance(item["notes"], list):
                 raise ValueError
@@ -98,7 +111,7 @@ def load(root):
 
 
 def import_files(plan, root, burn, update, stop):
-    catalog = dict(format=1, items=[], history=plan["history"], unresolved=plan["unresolved"],
+    catalog = dict(format=1, items=[], audit=plan.get("audit"), history=plan["history"], unresolved=plan["unresolved"],
                    problems=plan["problems"][:], matched=plan["matched"], complete=False,
                    expected=plan["count"], bytes=plan["size"])
     hashes, handles = {}, {}
@@ -203,7 +216,7 @@ def build_index(root, catalog, vectors, update, stop):
 
 def overview(catalog):
     items = catalog["items"]
-    return dict(total=len(items), copied=sum(bool(it.get("hash")) for it in items if it["kind"] != "Overlay"),
+    return dict(total=len(items), audit=catalog.get("audit"), copied=sum(bool(it.get("hash")) for it in items if it["kind"] != "Overlay"),
                 videos=sum(it["kind"] == "Video" for it in items), paired=sum("layer" in it for it in items),
                 thumbs=sum("thumb" in it for it in items), bytes=catalog["bytes"],
                 review=sum(bool(it["notes"]) for it in items), duplicates=sum("duplicate" in it for it in items),

@@ -113,3 +113,67 @@ class Scenarios(ArchiveFixture, unittest.TestCase):
         app.index()
         self.assertEqual(set(search.load_index(self.out)),{1,2})
         self.assertEqual(search.index_path(self.out).stat().st_size,2*2052)
+
+    def test_parts_months_add_and_reopen(self):
+        first=self.pack({self.file:image()},[
+            date(7,**{"Media ID":"aaa"}),
+            {"Date":"2022-06-17 12:00:10 UTC","Media Type":"Image","Media ID":"june"}],
+            name="mydata~55555555.zip")
+        third=self.pack({"2023-02-07_aaa-overlay.png":image(True)},name="mydata~55555555-3.zip")
+        second=self.pack({"2022-06-17_june-main.jpg":image()},name="mydata~55555555-2.zip")
+        app=desktop.Desktop()
+        app.scan([third,first])
+        audit=app.summary["audit"]
+        self.assertEqual(audit["months"][0]["month"],"2022-06")
+        self.assertEqual(audit["months"][0]["unmatched"],1)
+        self.assertIn("ZIP part 2 may be missing.",audit["warnings"][0])
+        with patch.object(desktop,"dialog",return_value=[second,third]):
+            app.action("add",{})
+        self.assertEqual(app.summary["audit"]["warnings"],[])
+        self.assertEqual(app.summary["count"],2)
+        self.assertEqual(len(app.sources),3)
+        app.dest=self.base
+        app.create()
+        self.assertEqual(library.load(app.root)["audit"]["direct"],2)
+        self.assertEqual(app.query({"group":"Overlays"})["count"],1)
+
+    def test_mixed_and_repeated_downloads(self):
+        import audit
+        warnings=audit.part_numbers(["mydata~123-2.zip","mydata~123-2 (1).zip","mydata~2345.zip"])
+        self.assertIn("ZIP part 1 may be missing.",warnings[0])
+        self.assertTrue(any("different requests" in w for w in warnings))
+        self.assertTrue(any("twice" in w for w in warnings))
+        self.assertFalse(audit.part_numbers(["summer-3.zip","never.zip"]))
+
+    def test_realistic_empty_links(self):
+        stamp="2023-02-07_18304522-0000-0000-bbdd-778811000810"
+        history=[date(1,**{"Location":"Latitude, Longitude: 0.0, 0.0","Download Link":"","Media Download Url":""})]
+        row=self.recover(self.pack({stamp+"-main.jpg":image()},history))["items"][0]
+        self.assertEqual(row["how"],"ZIP time")
+        self.assertEqual(row["date"],"2023-02-07 13:32:01")
+
+    @unittest.skipUnless(media.FFMPEG.is_file(),"FFmpeg optional")
+    def test_rotated_video_webp_in_png_and_opaque_fallback(self):
+        from PIL import Image
+        import io,subprocess
+        ff=[str(media.FFMPEG),"-nostdin","-loglevel","error"]
+        movie=self.base/"landscape.mp4"
+        portrait=self.base/"portrait.mp4"
+        subprocess.run(ff+["-f","lavfi","-i","color=c=blue:s=96x64:d=0.3","-c:v","libx264",str(movie)],check=True)
+        subprocess.run(ff+["-display_rotation:v:0","90","-i",str(movie),"-c","copy",str(portrait)],check=True)
+        layer=io.BytesIO()
+        with Image.open(io.BytesIO(image(True))) as im:
+            im.save(layer,"WEBP",lossless=True)
+        pack=self.pack({"2023-02-07_a-main.mp4":portrait.read_bytes(),"2023-02-07_a-overlay.png":layer.getvalue(),
+                        "2023-02-07_b-main.mp4":portrait.read_bytes(),"2023-02-07_b-overlay.png":image()},
+                       [date(1,"Video",**{"Media ID":"a"}),date(9,"Video",**{"Media ID":"b"})])
+        a,b=self.recover(pack,burn=True)["items"]
+        self.assertTrue(a.get("baked"),a)
+        frame=subprocess.check_output(ff+["-i",str(self.out/a["ready"]),"-frames:v","1","-f","image2pipe","-c:v","png","-"])
+        with Image.open(io.BytesIO(frame)) as im:
+            self.assertEqual(im.size,(64,96))
+            self.assertGreater(im.getpixel((32,48))[0],190)
+            self.assertGreater(im.getpixel((2,2))[2],180)
+        self.assertFalse(b.get("baked"))
+        self.assertIn("Video overlay saved separately",b["notes"])
+        self.assertEqual((self.out/b["original"]).read_bytes(),portrait.read_bytes())

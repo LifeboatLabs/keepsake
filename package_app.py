@@ -1,5 +1,6 @@
 """Rebuild portable Windows bundle on any OS. All upstream files are hash pinned."""
 from pathlib import Path
+import base64
 import argparse
 import hashlib
 import json
@@ -10,9 +11,9 @@ import zipfile
 
 BASE = Path(__file__).resolve().parent
 PINS = json.loads((BASE/"dependencies.json").read_text(encoding="utf-8"))
-WIN = "Keepsake-0.1.1-Windows-x64.zip"
-SRC = "Keepsake-0.1.1-Source.zip"
-PROJECT = ["src", "ui", "tests", "docs", "sample", "models/CLIP-LICENSE.txt", ".github",
+WIN = "Keepsake-0.2.0-Windows-x64.zip"
+SRC = "Keepsake-0.2.0-Source.zip"
+PROJECT = ["checker", "public", "src", "ui", "tests", "docs", "sample", "models/CLIP-LICENSE.txt", ".github",
            "dependencies.json", "requirements.txt", "README.md", "START-HERE.txt", "LICENSE", "THIRD-PARTY.md",
            ".gitignore", "package_app.py", "Start Keepsake.cmd", "Optional Video Support.cmd", "Run Tests.cmd"]
 
@@ -61,12 +62,34 @@ def source(root):
             shutil.copy2(original,copy)
 
 
+def checker(out):
+    """Build the offline, network-disabled ZIP inventory with the shared calendar UI."""
+    def load(name):
+        return (BASE/name).read_text(encoding="utf-8")
+    page = load("checker/page.html")
+    replacements = {
+        "LOGO":load("ui/mark.svg"),"STYLE":load("ui/style.css"),
+        "PHOTO":base64.b64encode((BASE/"sample/palms.jpg").read_bytes()).decode("ascii"),
+        "SCRIPT":"\n".join(load(name) for name in ["checker/zip.js","ui/review.js","checker/check.js"])
+    }
+    for key,value in replacements.items():
+        page = page.replace("@@"+key+"@@",value)
+    out.mkdir(parents=True,exist_ok=True)
+    path = out/"Keepsake-Check.html"
+    path.write_bytes(page.replace("\r\n","\n").encode("utf-8"))
+    (out/(path.name+".sha256")).write_text(sha(path)+"  "+path.name+"\n",encoding="utf-8")
+
+
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("command", choices=["source","windows","all","models","video"])
+    parser.add_argument("command", choices=["source","windows","all","models","video","checker"])
     parser.add_argument("--cache",type=Path,default=BASE/".cache")
     parser.add_argument("--out",type=Path,default=BASE/"dist")
     opts=parser.parse_args()
+    if opts.command in {"checker","all"}:
+        checker(opts.out)
+        if opts.command == "checker":
+            return
     with tempfile.TemporaryDirectory() as tmp:
         root=Path(tmp)
         if opts.command == "video":

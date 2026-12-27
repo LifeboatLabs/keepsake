@@ -1,10 +1,32 @@
 # Keepsake
 
-**Search your Snapchat Memories on your own computer.** A free, independent, open-source Windows desktop utility. No account, hosted gallery, API key or remote inference. The first beta is intended for careful testing on copies.
+**Which months made it into your Snapchat export?** Check for gaps before copying everything. Put captions back on photos, keep originals and find a picture again by describing it. Free and open source. Works locally without a Snapchat login, uploads or API keys.
 
-## Try it without Snapchat
+[Download the offline checker](https://github.com/LifeboatLabs/keepsake/raw/refs/heads/main/public/Keepsake-Check.html) · [Read the beta notes](docs/RELEASE.md) · [Windows and Mac checks](https://github.com/LifeboatLabs/keepsake/actions/workflows/checks.yml)
 
-Double-click **Run Tests.cmd** in the extracted Windows portable build. It creates disposable examples and prints a pass or fail result. The full automated check also runs on Windows and Apple silicon Macs through GitHub Actions. The [test guide](docs/TESTING.md) describes the simulated data, what each job checks and how to read failures. The Mac job tests the Python source. The downloadable desktop bundle targets Windows x64.
+![Keepsake desktop sample library with an overlaid sunset, a red car and a beach](docs/gallery.jpg)
+
+## Choose your starting point
+
+| I want to… | Use |
+| --- | --- |
+| Check ZIP numbers, compare months or preview a caption | **Keepsake Check**. Save the single HTML file above, then open it in current desktop Chrome or Edge. Try the sample to see what a missing part looks like. |
+| Copy and verify originals, make ready-to-import files or search offline | **Keepsake Desktop**. Use the Windows x64 portable ZIP from [Releases](https://github.com/LifeboatLabs/keepsake/releases) when available. If no build is listed, use the source instructions below. |
+| Test on a Mac | The HTML checker runs without installing Python. The full Mac desktop app currently runs from source on Apple silicon. |
+
+**Keep your source ZIPs and an independent backup.** A gap in the numbers or an unmatched history entry is a reason to investigate. Equal counts cannot prove Snapchat included every memory. This project works with files already downloaded. It cannot recover deleted or unexported media.
+
+### What the checker reads
+
+Pick all the ZIPs from one export. The checker reads the archive directories and Memories history. It opens an individual image pair when you ask for a preview. Months come from filenames and UTC history dates. The grid compares counts and makes no item-by-item date assignments. It never modifies your ZIPs or writes a backup. The desktop app performs the detailed matching and copy checks.
+
+The checker accepts ordinary ZIP and ZIP64 archives containing stored or deflated files. It limits each directory to 96 MiB, history to 128 MiB, previews to 32 MiB per file and scans to 400,000 entries. Encrypted or split-volume files are unsupported. The HTML contains its scripts, styles and a CC0 sample photo. You can disconnect before opening it. Build a fresh copy using `python package_app.py checker`.
+
+## Try the desktop app without Snapchat
+
+Choose **Try sample library**, open the sunset and switch between the original and captioned copy. Search for *dog on a beach*. The sample has six pictures, one duplicate and a separate caption. **Report → Recheck files** should verify 13 saved files.
+
+**Run Tests.cmd** creates disposable examples and prints a pass or fail result. The [test guide](docs/TESTING.md) covers automated checks and limits. The tests use generated exports, including a rotated video, a missed ZIP, and a 10,000-record history. The beta still needs feedback on current real exports. Please never send personal files.
 
 ## Start on Windows 10 or 11, x64
 
@@ -12,7 +34,7 @@ Double-click **Run Tests.cmd** in the extracted Windows portable build. It creat
 2. Open **Start Keepsake.cmd** in the extracted folder. The launcher starts a local process and opens your browser. Keep the console open.
 3. Select **Try sample library** and search for *dog on the beach*, *red car* and *sunset with palm trees*. The sample uses CC0 photos, a deliberate duplicate and synthetic dates. It is removed on normal exit.
 4. For a real export, follow [Snapchat’s My Data instructions](https://help.snapchat.com/hc/en-gb/articles/7012305371156-How-do-I-download-my-data-from-Snapchat). Request Memories only, with JSON if offered. Start with a short date range. Download every ZIP part. For a link-only export, obtain the actual photos and videos through Snapchat first. Keepsake never follows account links.
-5. Choose all ZIP parts together, or an extracted folder that only contains this export. Mixing multiple exports or ZIPs with extracted copies may duplicate items. Check the counts and choose a destination, preferably outside any cloud-synced folder. Keep paths short on Windows.
+5. Choose all ZIP parts together, or an extracted folder that only contains this export. Mixing multiple exports or ZIPs with extracted copies may duplicate items. Use **Add ZIP parts** if a numbered part is missing. Review the calendar and choose a destination, preferably outside any cloud-synced folder. Keep paths short on Windows.
 6. Choose **Create library**. Files are streamed into a new folder. Budget at least twice the uncompressed media size plus previews and video processing space. Read Review and Report before using the result. Originals, downloaded ZIPs and independent backups should be kept.
 7. **Enable visual search** creates a local index. Indexing is optional and can be resumed. For a name or date search, switch Visual to File name. **Quit** stops the service. **Open saved library** reopens a finished library.
 
@@ -66,7 +88,7 @@ python tests/selftest.py
 python package_app.py all
 ```
 
-The build command runs with the standard library alone, downloads the hash-pinned Windows runtime, wheels and models, and creates source and portable ZIPs with checksum files in `dist/`. The optional `python package_app.py video` step is for Windows only. Other platforms use an installed FFmpeg with libx264 support if available. To run against an existing offline cache, supply `--cache PATH` after the packaging command.
+The build command runs with the standard library alone, downloads the hash-pinned Windows runtime, wheels and models, and creates the HTML checker, source and portable ZIPs with checksum files in `dist/`. The optional `python package_app.py video` step is for Windows only. Other platforms use an installed FFmpeg with libx264 support if available. To run against an existing offline cache, supply `--cache PATH` after the packaging command.
 
 The Windows job builds the portable download and tests it with and without video rendering. The macOS job runs on Apple silicon with the renderer. Each job drives the app in Chromium, restarts it and checks for a deliberately changed file. Review [the test plan](docs/TESTING.md) before a public release. Review [component licences](THIRD-PARTY.md) for redistributable packages.
 

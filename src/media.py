@@ -145,10 +145,25 @@ def prepare(root, item, burn):
             else:
                 notes.append("Video container not checked")
             rendered = False
-            if burn and sticker and mp4 and FFMPEG.is_file():
+            if sticker:
+                # Normalise the preview only. A .png sidecar may actually be WebP.
+                foreground = root/".keepsake"/(str(item["id"])+"-overlay.png")
+                try:
+                    with Image.open(sticker) as fg:
+                        if fg.width * fg.height > Image.MAX_IMAGE_PIXELS or getattr(fg, "is_animated", False):
+                            raise ValueError("Unsupported video overlay")
+                        layer = fg.convert("RGBA")
+                        if layer.getchannel("A").getextrema()[0] == 255:
+                            raise ValueError("Opaque overlay")
+                        layer.save(foreground, format="PNG")
+                    item["previewLayer"] = foreground.relative_to(root).as_posix()
+                except Exception:
+                    foreground.unlink(missing_ok=True)
+                    notes.append("Cannot preview this video overlay")
+            if burn and item.get("previewLayer") and mp4 and FFMPEG.is_file():
                 target = target.with_suffix(".mp4")
                 try:
-                    ffmpeg("-f", "mov", "-i", original, "-f", "image2", "-pattern_type", "none", "-i", sticker,
+                    ffmpeg("-f", "mov", "-i", original, "-f", "image2", "-pattern_type", "none", "-i", foreground,
                            "-filter_complex", "[1:v][0:v]scale=w=rw:h=rh[ov];[0:v][ov]overlay=0:0:format=auto,format=yuv420p[v]",
                            "-map", "[v]", "-map", "0:a?", "-c:v", "libx264", "-crf", "18", "-preset", "fast",
                            "-c:a", "aac", "-movflags", "+faststart", target, timeout=1200)

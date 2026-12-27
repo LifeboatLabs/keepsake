@@ -1,4 +1,4 @@
-KEEPSAKE 0.1.1  |  WINDOWS x64 BETA
+KEEPSAKE 0.2.0  |  WINDOWS x64 BETA
 Independent open-source tool for Snapchat Memories. No Snap login in Keepsake.
 
 1. Right-click the Windows ZIP > Extract All. Use a short local folder.
@@ -21,7 +21,8 @@ Independent open-source tool for Snapchat Memories. No Snap login in Keepsake.
    with extracted copies or unrelated files. A list of download links alone
    is insufficient. See README.md if the download has no photos or videos.
 
-5. Check the counts. Choose a destination with at least twice the media size
+5. Check the calendar. Use Add ZIP parts if a number appears missing.
+   Choose a destination with at least twice the media size
    free, plus room for previews and any video conversions. A short path
    outside OneDrive or other synchronised folders is best for local privacy.
    Click Create library. A new timestamped folder will be created.

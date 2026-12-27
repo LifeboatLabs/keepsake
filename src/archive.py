@@ -1,6 +1,7 @@
 """Read Snapchat exports without extracting paths or following any download URLs."""
 from __future__ import annotations
 
+import audit
 import datetime as dt
 import json
 import os
@@ -107,11 +108,12 @@ class Entry:
                 yield f
 
 
-def entries(paths, problems):
+def entries(paths, problems, archives):
     def single(path):
         if path.suffix.lower() != ".zip":
             yield Entry(path, None, path.name, path.stat().st_size)
             return
+        archives.add(path)
         try:
             with zipfile.ZipFile(path) as z:
                 for info in z.infolist():
@@ -151,8 +153,9 @@ def entries(paths, problems):
 def scan(paths, cancelled=lambda: False):
     problems, mains, layers, rows, handles = [], [], [], [], {}
     ignore, manifests = 0, 0
+    archives = set()
     try:
-        for n, e in enumerate(entries(paths, problems)):
+        for n, e in enumerate(entries(paths, problems, archives)):
             if cancelled():
                 raise InterruptedError
             if n >= LIMIT:
@@ -203,7 +206,8 @@ def scan(paths, cancelled=lambda: False):
     for i, main in enumerate(mains):
         date, how = links.get(i, (main.day, "Filename day" if main.day else "Unknown"))
         jobs.append((main, pairs.get(i), date, how))
-    return dict(jobs=jobs, orphans=unused, unresolved=unresolved, problems=problems, history=len(rows),
+    report = audit.review(archives, rows, jobs, unresolved)
+    return dict(jobs=jobs, audit=report, orphans=unused, unresolved=unresolved, problems=problems, history=len(rows),
                 count=len(mains), videos=sum(m.kind == "Video" for m in mains), pairs=len(pairs),
                 size=sum(e.size for e in mains + layers), matched=len(matched))
 
